@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { detectCanary } from "@/lib/anticheat"
 import { isBanActive } from "@/lib/ban"
+import { pingJudgeWorker } from "@/lib/judge-wake"
 
 // Enqueue a submission for asynchronous judging. This route no longer runs the
 // code: it validates the request, creates the submission as QUEUED (verdict
@@ -100,6 +101,12 @@ export async function POST(request: Request) {
     },
     select: { id: true },
   })
+
+  // Tell the (sleeping-when-idle) judge worker there is work. Runs after the
+  // response is sent, so it never slows the submit; a failed ping is harmless
+  // because the status poll below retries it and the worker has a slow
+  // safety-net check of its own.
+  after(() => pingJudgeWorker())
 
   return NextResponse.json({ submissionId: submission.id, status: "QUEUED" })
 }

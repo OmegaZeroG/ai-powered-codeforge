@@ -342,7 +342,10 @@ Copy `.env.example` to `.env` and fill in:
 | `PISTON_API_KEY` | Key for a production Piston instance behind a key-checking reverse proxy, sent as an `X-API-Key` header (unset for local dev and for the worker on the Piston VM) |
 | `JUDGE_CONCURRENCY` | Judge worker lanes — how many submissions it judges in parallel (default `4`) |
 | `JUDGE_STALE_MS` | How long a job may sit in `RUNNING` before the sweeper re-queues it (default `120000`) |
-| `JUDGE_IDLE_MS` | How long a worker lane sleeps when the queue is empty (default `500`) |
+| `JUDGE_IDLE_MS` | Polling mode only: how long a worker lane sleeps when the queue is empty (default `500`) |
+| `JUDGE_WAKE_PORT` | Worker, production: turns on **wake-on-demand** mode. The worker opens a loopback-only endpoint on this port (for example `3100`) and stays silent when idle instead of polling, so a serverless database can sleep. Unset (local dev) keeps polling mode |
+| `JUDGE_FALLBACK_MS` | Wake-on-demand mode: safety-net queue check if a ping is lost (default `1200000`, 20 min) |
+| `JUDGE_WAKE_URL` | Vercel: where to ping the worker after a submission is queued, for example `https://<piston-host>/judge-wake`. Uses `PISTON_API_KEY` as the `X-API-Key`. Unset = no ping (local dev) |
 | `ANTICHEAT_SECRET` | Secret used to derive per-problem canary tokens (falls back to a fixed dev value if unset — set a real one outside local dev) |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini key for the AI tutor ([free tier](https://aistudio.google.com/apikey)) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth (optional) |

@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { pingJudgeWorker } from "@/lib/judge-wake"
+import { rateLimit } from "@/lib/rate-limit"
 import type { TestCaseResult } from "@/types"
 
 // Poll target for the async pipeline. The client enqueues via POST /api/execute,
@@ -28,11 +30,24 @@ export async function GET(
       testResults: true,
       runtimeMs: true,
       queueError: true,
+      createdAt: true,
     },
   })
 
   if (!submission || submission.userId !== session.user.id) {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
+  }
+
+  // Still queued after a few seconds usually means the wake-up ping at enqueue
+  // time was lost (the worker sleeps when idle). Nudge it again, at most once
+  // every 5 seconds per submission, so one dropped request costs seconds
+  // rather than the worker's slow safety-net interval.
+  if (
+    submission.status === "QUEUED" &&
+    Date.now() - submission.createdAt.getTime() > 5_000
+  ) {
+    const nudge = await rateLimit(`wake:${id}`, 1, 5_000)
+    if (nudge.ok) after(() => pingJudgeWorker())
   }
 
   // testResults is JSON on the row; it is null until the worker writes a
